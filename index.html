@@ -21,8 +21,8 @@
           <span id="highScoreValue" class="value">0</span>
         </div>
         <div class="stat">
-          <span class="label">WAVE</span>
-          <span id="waveValue" class="value">1</span>
+          <span class="label">LEVEL</span>
+          <span id="levelValue" class="value">1 / 11</span>
         </div>
       </div>
 
@@ -36,12 +36,19 @@
       </div>
     </header>
 
-    <div id="waveBanner" class="wave-banner hidden" aria-live="polite">WAVE 1</div>
+    <div id="waveBanner" class="wave-banner hidden" aria-live="polite">LEVEL 1</div>
 
     <div id="startOverlay" class="overlay">
       <div class="panel">
         <h1 class="title">NEON ASTEROIDS</h1>
-        <p class="subtitle">Pilot your ship, dodge incoming rocks, and shatter asteroids down to dust.</p>
+        <p class="subtitle">Pilot your ship, dodge incoming rocks, and battle through 11 escalating levels.</p>
+        <div class="level-picker">
+          <div class="level-picker-header">
+            <span class="label">STARTING LEVEL</span>
+            <span id="levelPreview" class="level-preview">Level 1 — 3 Large • 1 Saucer</span>
+          </div>
+          <div id="levelButtons" class="level-buttons" role="radiogroup" aria-label="Starting Level"></div>
+        </div>
         <div class="controls-grid">
           <div><kbd>Mouse</kbd> or <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></div>
           <div>Aim &amp; Rotate Ship</div>
@@ -65,6 +72,7 @@
         <div class="btn-row">
           <button id="resumeBtn" class="primary-btn" type="button">RESUME</button>
           <button id="restartFromPauseBtn" class="secondary-btn" type="button">RESTART</button>
+          <button id="menuFromPauseBtn" class="secondary-btn" type="button">LEVELS</button>
         </div>
       </div>
     </div>
@@ -72,13 +80,32 @@
     <div id="gameOverOverlay" class="overlay hidden">
       <div class="panel">
         <h2 class="title small danger">GAME OVER</h2>
-        <p class="subtitle">Your shields failed against the asteroid field.</p>
+        <p class="subtitle">Your shields failed against the alien &amp; asteroid onslaught.</p>
         <div class="final-stats">
           <div><span class="label">FINAL SCORE</span><strong id="finalScore">0</strong></div>
-          <div><span class="label">WAVE REACHED</span><strong id="finalWave">1</strong></div>
+          <div><span class="label">LEVEL REACHED</span><strong id="finalLevel">1</strong></div>
           <div><span class="label">BEST SCORE</span><strong id="finalHighScore">0</strong></div>
         </div>
-        <button id="restartBtn" class="primary-btn" type="button">PLAY AGAIN</button>
+        <div class="btn-row">
+          <button id="restartBtn" class="primary-btn" type="button">PLAY AGAIN</button>
+          <button id="menuFromGameOverBtn" class="secondary-btn" type="button">CHANGE LEVEL</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="victoryOverlay" class="overlay hidden">
+      <div class="panel">
+        <h2 class="title small victory">VICTORY</h2>
+        <p class="subtitle">All 11 levels cleared — the alien armada has been destroyed!</p>
+        <div class="final-stats">
+          <div><span class="label">FINAL SCORE</span><strong id="victoryScore">0</strong></div>
+          <div><span class="label">LEVELS CLEARED</span><strong id="victoryLevel">11 / 11</strong></div>
+          <div><span class="label">BEST SCORE</span><strong id="victoryHighScore">0</strong></div>
+        </div>
+        <div class="btn-row">
+          <button id="playAgainVictoryBtn" class="primary-btn" type="button">PLAY AGAIN</button>
+          <button id="menuFromVictoryBtn" class="secondary-btn" type="button">CHANGE LEVEL</button>
+        </div>
       </div>
     </div>
   </div>

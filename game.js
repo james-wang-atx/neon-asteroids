@@ -23,9 +23,38 @@
   const SAUCER_POINTS = 500;
   const SAUCER_BULLET_SPEED = 390;
   const SAUCER_BULLET_LIFETIME = 2.6;
+  const MAX_LEVEL = 11;
+  const LEVEL_11_SAUCER_COUNT = 12;
+  const SAFE_SPAWN_DIST = 150;
   const INVULN_DURATION = 2.2;     // seconds after taking a hit
   const INITIAL_LIVES = 3;
   const HIGH_SCORE_KEY = 'neon_asteroids_high_score_v1';
+
+  function getLevelConfig(level) {
+    const clamped = Math.max(1, Math.min(MAX_LEVEL, level));
+    if (clamped === MAX_LEVEL) {
+      return {
+        level: MAX_LEVEL,
+        largeAsteroids: 0,
+        mediumAsteroids: 0,
+        maxSaucers: LEVEL_11_SAUCER_COUNT,
+        fixedSaucerCount: LEVEL_11_SAUCER_COUNT,
+        persistentSaucers: true,
+        saucerIntervalMin: 0,
+        saucerIntervalMax: 0
+      };
+    }
+    return {
+      level: clamped,
+      largeAsteroids: 2 + clamped,
+      mediumAsteroids: Math.floor((clamped - 1) / 2),
+      maxSaucers: Math.min(1 + Math.floor((clamped - 1) / 2), 5),
+      fixedSaucerCount: 0,
+      persistentSaucers: false,
+      saucerIntervalMin: Math.max(3.5, 10 - clamped * 0.65),
+      saucerIntervalMax: Math.max(7.0, 16 - clamped * 0.85)
+    };
+  }
 
   function randRange(min, max) {
     return min + Math.random() * (max - min);
@@ -342,28 +371,61 @@
   }
 
   class Saucer {
-    constructor(width, height, wave) {
+    constructor(width, height, level, options = {}) {
       this.radius = SAUCER_RADIUS;
       this.points = SAUCER_POINTS;
-      this.direction = Math.random() < 0.5 ? 1 : -1;
-      this.x = this.direction === 1 ? -this.radius - 12 : width + this.radius + 12;
-      this.y = randRange(height * 0.14, height * 0.86);
-      const speedBoost = 1 + Math.min((wave - 1) * 0.06, 0.4);
-      this.vx = this.direction * randRange(SAUCER_SPEED_MIN, SAUCER_SPEED_MAX) * speedBoost;
-      this.vy = randRange(-45, 45);
-      this.courseTimer = randRange(1.2, 2.4);
-      this.fireTimer = randRange(0.9, 1.5);
-      this.humTimer = 0;
-      this.humStep = 0;
-      this.wave = wave;
+      this.level = level;
+      this.persistent = Boolean(options.persistent);
+
+      if (this.persistent) {
+        const pad = this.radius + 32;
+        const avoidX = options.avoidX !== undefined ? options.avoidX : width / 2;
+        const avoidY = options.avoidY !== undefined ? options.avoidY : height / 2;
+        let sx = pad;
+        let sy = pad;
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const edge = Math.floor(Math.random() * 4);
+          if (edge === 0) {
+            sx = randRange(pad, Math.max(pad + 1, width - pad));
+            sy = randRange(pad, Math.min(height - pad, pad + height * 0.18));
+          } else if (edge === 1) {
+            sx = randRange(Math.max(pad, width - pad - width * 0.18), Math.max(pad + 1, width - pad));
+            sy = randRange(pad, Math.max(pad + 1, height - pad));
+          } else if (edge === 2) {
+            sx = randRange(pad, Math.max(pad + 1, width - pad));
+            sy = randRange(Math.max(pad, height - pad - height * 0.18), Math.max(pad + 1, height - pad));
+          } else {
+            sx = randRange(pad, Math.min(width - pad, pad + width * 0.18));
+            sy = randRange(pad, Math.max(pad + 1, height - pad));
+          }
+          if (Math.hypot(sx - avoidX, sy - avoidY) >= SAFE_SPAWN_DIST) break;
+        }
+        this.x = sx;
+        this.y = sy;
+        const angle = randRange(0, Math.PI * 2);
+        const speed = randRange(SAUCER_SPEED_MIN, SAUCER_SPEED_MAX) * 1.12;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.direction = this.vx >= 0 ? 1 : -1;
+        this.courseTimer = randRange(1.4, 2.8);
+        this.fireTimer = randRange(1.2, 4.2);
+      } else {
+        this.direction = Math.random() < 0.5 ? 1 : -1;
+        this.x = this.direction === 1 ? -this.radius - 12 : width + this.radius + 12;
+        this.y = randRange(height * 0.14, height * 0.86);
+        const speedBoost = 1 + Math.min((level - 1) * 0.05, 0.45);
+        this.vx = this.direction * randRange(SAUCER_SPEED_MIN, SAUCER_SPEED_MAX) * speedBoost;
+        this.vy = randRange(-45, 45);
+        this.courseTimer = randRange(1.2, 2.4);
+        this.fireTimer = randRange(0.9, 1.5);
+      }
     }
 
-    update(dt, height) {
+    update(dt, width, height) {
       this.x += this.vx * dt;
       this.y += this.vy * dt;
 
-      // Gently keep vertical travel inside the viewport without wrapping horizontally
-      const pad = this.radius + 32;
+      const pad = this.radius + 28;
       if (this.y < pad) {
         this.y = pad;
         this.vy = Math.abs(this.vy);
@@ -372,14 +434,34 @@
         this.vy = -Math.abs(this.vy);
       }
 
+      if (this.persistent) {
+        if (this.x < pad) {
+          this.x = pad;
+          this.vx = Math.abs(this.vx);
+        } else if (this.x > width - pad) {
+          this.x = width - pad;
+          this.vx = -Math.abs(this.vx);
+        }
+        this.direction = this.vx >= 0 ? 1 : -1;
+      }
+
       this.courseTimer -= dt;
       if (this.courseTimer <= 0) {
-        this.vy = randRange(-75, 75);
-        this.courseTimer = randRange(1.1, 2.3);
+        if (this.persistent) {
+          const angle = randRange(0, Math.PI * 2);
+          const speed = randRange(SAUCER_SPEED_MIN, SAUCER_SPEED_MAX) * 1.12;
+          this.vx = Math.cos(angle) * speed;
+          this.vy = Math.sin(angle) * speed;
+          this.courseTimer = randRange(1.4, 2.8);
+        } else {
+          this.vy = randRange(-75, 75);
+          this.courseTimer = randRange(1.1, 2.3);
+        }
       }
     }
 
     hasExited(width) {
+      if (this.persistent) return false;
       const margin = this.radius + 20;
       return this.direction === 1 ? this.x > width + margin : this.x < -margin;
     }
@@ -482,16 +564,22 @@
 
       this.scoreEl = document.getElementById('scoreValue');
       this.highScoreEl = document.getElementById('highScoreValue');
-      this.waveEl = document.getElementById('waveValue');
+      this.levelEl = document.getElementById('levelValue');
       this.livesEl = document.getElementById('livesValue');
       this.waveBannerEl = document.getElementById('waveBanner');
 
       this.startOverlay = document.getElementById('startOverlay');
       this.pauseOverlay = document.getElementById('pauseOverlay');
       this.gameOverOverlay = document.getElementById('gameOverOverlay');
+      this.victoryOverlay = document.getElementById('victoryOverlay');
       this.finalScoreEl = document.getElementById('finalScore');
-      this.finalWaveEl = document.getElementById('finalWave');
+      this.finalLevelEl = document.getElementById('finalLevel');
       this.finalHighScoreEl = document.getElementById('finalHighScore');
+      this.victoryScoreEl = document.getElementById('victoryScore');
+      this.victoryLevelEl = document.getElementById('victoryLevel');
+      this.victoryHighScoreEl = document.getElementById('victoryHighScore');
+      this.levelButtonsEl = document.getElementById('levelButtons');
+      this.levelPreviewEl = document.getElementById('levelPreview');
 
       this.muteBtn = document.getElementById('muteBtn');
       this.pauseBtn = document.getElementById('pauseBtn');
@@ -501,14 +589,18 @@
       this.asteroids = [];
       this.bullets = [];
       this.enemyBullets = [];
-      this.saucer = null;
-      this.saucerSpawnTimer = 0;
+      this.saucers = [];
+      this.saucersRemainingToSpawn = 0;
+      this.saucerSpawnTimer = Infinity;
+      this.saucerHumTimer = 0;
+      this.saucerHumStep = 0;
       this.particles = [];
 
-      this.state = 'start'; // start | playing | paused | gameover
+      this.state = 'start'; // start | playing | paused | gameover | victory
       this.score = 0;
       this.highScore = this.loadHighScore();
-      this.wave = 1;
+      this.startLevel = 1;
+      this.level = 1;
       this.lives = INITIAL_LIVES;
 
       this.shipX = window.innerWidth / 2;
@@ -524,7 +616,7 @@
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
       this.waveBannerTimer = 0;
-      this.nextWaveDelay = 0;
+      this.nextLevelDelay = 0;
 
       this.keys = new Set();
       this.pointer = { x: 0, y: 0, active: false, down: false, rightDown: false };
@@ -535,11 +627,66 @@
 
       this.resize();
       this.buildStars();
+      this.buildLevelPicker();
       this.spawnAmbientAsteroids();
       this.bindEvents();
       this.updateHUD();
 
       requestAnimationFrame((t) => this.loop(t));
+    }
+
+    buildLevelPicker() {
+      this.levelButtonsEl.innerHTML = '';
+      for (let lvl = 1; lvl <= MAX_LEVEL; lvl++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'level-btn' + (lvl === MAX_LEVEL ? ' boss' : '');
+        btn.textContent = String(lvl);
+        btn.dataset.level = String(lvl);
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(lvl === this.startLevel));
+        btn.addEventListener('click', () => this.selectStartLevel(lvl));
+        this.levelButtonsEl.appendChild(btn);
+      }
+      this.selectStartLevel(this.startLevel);
+    }
+
+    selectStartLevel(lvl) {
+      this.startLevel = Math.max(1, Math.min(MAX_LEVEL, lvl));
+      const buttons = this.levelButtonsEl.querySelectorAll('.level-btn');
+      buttons.forEach((btn) => {
+        const isActive = Number(btn.dataset.level) === this.startLevel;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-checked', String(isActive));
+      });
+      const cfg = getLevelConfig(this.startLevel);
+      if (cfg.persistentSaucers) {
+        this.levelPreviewEl.textContent = `Level ${cfg.level} — ${cfg.fixedSaucerCount} Persistent Alien Saucers`;
+      } else {
+        const medPart = cfg.mediumAsteroids > 0 ? ` + ${cfg.mediumAsteroids} Med` : '';
+        const saucerWord = cfg.maxSaucers === 1 ? 'Saucer' : 'Saucers';
+        this.levelPreviewEl.textContent = `Level ${cfg.level} — ${cfg.largeAsteroids} Large${medPart} • Up to ${cfg.maxSaucers} ${saucerWord}`;
+      }
+    }
+
+    showStartMenu() {
+      this.state = 'start';
+      this.saucers = [];
+      this.enemyBullets = [];
+      this.bullets = [];
+      this.waveBannerEl.classList.add('hidden');
+      this.pauseOverlay.classList.add('hidden');
+      this.gameOverOverlay.classList.add('hidden');
+      this.victoryOverlay.classList.add('hidden');
+      this.startOverlay.classList.remove('hidden');
+      this.pauseBtn.textContent = 'PAUSE';
+      this.shipX = this.centerX;
+      this.shipY = this.centerY;
+      this.shipVx = 0;
+      this.shipVy = 0;
+      this.shipAngle = -Math.PI / 2;
+      this.spawnAmbientAsteroids();
+      this.selectStartLevel(this.startLevel);
     }
 
     loadHighScore() {
@@ -612,7 +759,7 @@
           this.togglePause();
         } else if (e.code === 'KeyM') {
           this.toggleMute();
-        } else if (e.code === 'Enter' && (this.state === 'start' || this.state === 'gameover')) {
+        } else if (e.code === 'Enter' && (this.state === 'start' || this.state === 'gameover' || this.state === 'victory')) {
           this.startGame();
         }
       });
@@ -658,8 +805,12 @@
 
       document.getElementById('startBtn').addEventListener('click', () => this.startGame());
       document.getElementById('restartBtn').addEventListener('click', () => this.startGame());
+      document.getElementById('playAgainVictoryBtn').addEventListener('click', () => this.startGame());
       document.getElementById('resumeBtn').addEventListener('click', () => this.togglePause());
       document.getElementById('restartFromPauseBtn').addEventListener('click', () => this.startGame());
+      document.getElementById('menuFromPauseBtn').addEventListener('click', () => this.showStartMenu());
+      document.getElementById('menuFromGameOverBtn').addEventListener('click', () => this.showStartMenu());
+      document.getElementById('menuFromVictoryBtn').addEventListener('click', () => this.showStartMenu());
       this.pauseBtn.addEventListener('click', () => {
         if (this.state === 'playing' || this.state === 'paused') {
           this.togglePause();
@@ -668,11 +819,14 @@
       this.muteBtn.addEventListener('click', () => this.toggleMute());
     }
 
-    startGame() {
+    startGame(levelOverride) {
+      if (typeof levelOverride === 'number') {
+        this.selectStartLevel(levelOverride);
+      }
       this.sfx.ensureContext();
       this.state = 'playing';
       this.score = 0;
-      this.wave = 1;
+      this.level = this.startLevel;
       this.lives = INITIAL_LIVES;
       this.shipX = this.centerX;
       this.shipY = this.centerY;
@@ -685,20 +839,23 @@
       this.fireCooldown = 0;
       this.muzzleFlash = 0;
       this.shakeTimer = 0;
-      this.nextWaveDelay = 0;
+      this.nextLevelDelay = 0;
       this.asteroids = [];
       this.bullets = [];
       this.enemyBullets = [];
-      this.saucer = null;
-      this.saucerSpawnTimer = randRange(8, 15);
+      this.saucers = [];
+      this.saucersRemainingToSpawn = 0;
+      this.saucerSpawnTimer = Infinity;
+      this.saucerHumTimer = 0;
       this.particles = [];
 
       this.startOverlay.classList.add('hidden');
       this.pauseOverlay.classList.add('hidden');
       this.gameOverOverlay.classList.add('hidden');
+      this.victoryOverlay.classList.add('hidden');
       this.pauseBtn.textContent = 'PAUSE';
 
-      this.spawnWave(this.wave);
+      this.spawnLevel(this.level);
       this.updateHUD();
     }
 
@@ -723,22 +880,25 @@
     createEdgeAsteroid(tier) {
       const spec = ASTEROID_TIERS[tier];
       const margin = spec.radius + 8;
-      const side = Math.floor(Math.random() * 4);
       let x = 0;
       let y = 0;
 
-      if (side === 0) {
-        x = randRange(0, this.width);
-        y = -margin;
-      } else if (side === 1) {
-        x = this.width + margin;
-        y = randRange(0, this.height);
-      } else if (side === 2) {
-        x = randRange(0, this.width);
-        y = this.height + margin;
-      } else {
-        x = -margin;
-        y = randRange(0, this.height);
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const side = Math.floor(Math.random() * 4);
+        if (side === 0) {
+          x = randRange(0, this.width);
+          y = -margin;
+        } else if (side === 1) {
+          x = this.width + margin;
+          y = randRange(0, this.height);
+        } else if (side === 2) {
+          x = randRange(0, this.width);
+          y = this.height + margin;
+        } else {
+          x = -margin;
+          y = randRange(0, this.height);
+        }
+        if (Math.hypot(x - this.shipX, y - this.shipY) >= SAFE_SPAWN_DIST) break;
       }
 
       // Aim generally across the arena with plenty of randomness
@@ -746,35 +906,53 @@
       const targetY = randRange(this.height * 0.15, this.height * 0.85);
       const baseAngle = Math.atan2(targetY - y, targetX - x);
       const angle = baseAngle + randRange(-0.55, 0.55);
-      const waveSpeedBoost = 1 + Math.min((this.wave - 1) * 0.07, 0.55);
-      const speed = randRange(spec.speedMin, spec.speedMax) * waveSpeedBoost;
+      const levelSpeedBoost = 1 + Math.min((this.level - 1) * 0.06, 0.55);
+      const speed = randRange(spec.speedMin, spec.speedMax) * levelSpeedBoost;
 
       return new Asteroid(x, y, tier, Math.cos(angle) * speed, Math.sin(angle) * speed);
     }
 
-    spawnWave(waveNum) {
-      const largeCount = Math.min(3 + waveNum, 10);
-      const mediumCount = Math.min(Math.floor(waveNum / 2), 4);
+    spawnLevel(levelNum) {
+      const cfg = getLevelConfig(levelNum);
+      this.level = cfg.level;
+      this.saucers = [];
+      this.saucersRemainingToSpawn = 0;
+      this.saucerSpawnTimer = Infinity;
 
-      for (let i = 0; i < largeCount; i++) {
-        this.asteroids.push(this.createEdgeAsteroid(4));
-      }
-      for (let i = 0; i < mediumCount; i++) {
-        this.asteroids.push(this.createEdgeAsteroid(3));
+      if (cfg.persistentSaucers) {
+        // Level 11: fixed armada of persistent alien saucers, no asteroids
+        for (let i = 0; i < cfg.fixedSaucerCount; i++) {
+          this.saucers.push(new Saucer(this.width, this.height, this.level, {
+            persistent: true,
+            avoidX: this.shipX,
+            avoidY: this.shipY
+          }));
+        }
+        this.waveBannerEl.textContent = `LEVEL ${this.level} — ALIEN ARMADA`;
+      } else {
+        for (let i = 0; i < cfg.largeAsteroids; i++) {
+          this.asteroids.push(this.createEdgeAsteroid(4));
+        }
+        for (let i = 0; i < cfg.mediumAsteroids; i++) {
+          this.asteroids.push(this.createEdgeAsteroid(3));
+        }
+        this.saucersRemainingToSpawn = cfg.maxSaucers;
+        this.saucerSpawnTimer = randRange(cfg.saucerIntervalMin, cfg.saucerIntervalMax);
+        this.waveBannerEl.textContent = `LEVEL ${this.level}`;
       }
 
-      this.waveBannerEl.textContent = `WAVE ${waveNum}`;
       this.waveBannerEl.classList.remove('hidden');
-      this.waveBannerTimer = 1.6;
-      if (!this.saucer) {
-        const minDelay = Math.max(6, 12 - waveNum);
-        const maxDelay = Math.max(11, 20 - waveNum);
-        this.saucerSpawnTimer = randRange(minDelay, maxDelay);
-      }
+      this.waveBannerTimer = 1.8;
     }
 
-    spawnSaucer() {
-      this.saucer = new Saucer(this.width, this.height, this.wave);
+    spawnSaucer(persistent = false) {
+      const saucer = new Saucer(this.width, this.height, this.level, {
+        persistent,
+        avoidX: this.shipX,
+        avoidY: this.shipY
+      });
+      this.saucers.push(saucer);
+      return saucer;
     }
 
     tryFire() {
@@ -801,7 +979,7 @@
     updateHUD() {
       this.scoreEl.textContent = String(this.score);
       this.highScoreEl.textContent = String(this.highScore);
-      this.waveEl.textContent = String(this.wave);
+      this.levelEl.textContent = `${this.level} / ${MAX_LEVEL}`;
       this.livesEl.textContent = '▲'.repeat(Math.max(0, this.lives));
     }
 
@@ -821,7 +999,7 @@
       if (this.lives <= 0) {
         this.state = 'gameover';
         this.finalScoreEl.textContent = String(this.score);
-        this.finalWaveEl.textContent = String(this.wave);
+        this.finalLevelEl.textContent = `${this.level} / ${MAX_LEVEL}`;
         this.finalHighScoreEl.textContent = String(this.highScore);
         this.gameOverOverlay.classList.remove('hidden');
       }
@@ -847,8 +1025,8 @@
       }
 
       if (this.state !== 'playing') {
-        // Gentle background drift on start/gameover screens
-        if (this.state === 'start' || this.state === 'gameover') {
+        // Gentle background drift on start/gameover/victory screens
+        if (this.state === 'start' || this.state === 'gameover' || this.state === 'victory') {
           for (const a of this.asteroids) {
             a.update(dt * 0.65, this.width, this.height);
           }
@@ -940,41 +1118,54 @@
         a.update(dt, this.width, this.height);
       }
 
-      // Spawn and update random alien saucer (crosses once and does not return if missed)
-      if (!this.saucer && Number.isFinite(this.saucerSpawnTimer)) {
+      // Spawn random one-way alien saucers on levels 1-10 while asteroids remain
+      if (this.saucersRemainingToSpawn > 0 && this.asteroids.length > 0 && Number.isFinite(this.saucerSpawnTimer)) {
         this.saucerSpawnTimer -= dt;
-        if (this.saucerSpawnTimer <= 0 && this.asteroids.length > 0) {
-          this.spawnSaucer();
-          this.saucerSpawnTimer = Infinity;
+        if (this.saucerSpawnTimer <= 0) {
+          this.spawnSaucer(false);
+          this.saucersRemainingToSpawn -= 1;
+          if (this.saucersRemainingToSpawn > 0) {
+            const cfg = getLevelConfig(this.level);
+            this.saucerSpawnTimer = randRange(cfg.saucerIntervalMin, cfg.saucerIntervalMax);
+          } else {
+            this.saucerSpawnTimer = Infinity;
+          }
         }
       }
 
-      if (this.saucer) {
-        this.saucer.update(dt, this.height);
-
-        this.saucer.humTimer -= dt;
-        if (this.saucer.humTimer <= 0) {
-          this.sfx.playSaucerHum(this.saucer.humStep++);
-          this.saucer.humTimer = 0.24;
+      // Shared saucer hum when any saucer is active
+      if (this.saucers.length > 0) {
+        this.saucerHumTimer -= dt;
+        if (this.saucerHumTimer <= 0) {
+          this.sfx.playSaucerHum(this.saucerHumStep++);
+          this.saucerHumTimer = 0.24;
         }
+      }
+
+      // Update active saucers and handle firing & one-way exit
+      for (let si = this.saucers.length - 1; si >= 0; si--) {
+        const s = this.saucers[si];
+        s.update(dt, this.width, this.height);
 
         // Aim and fire at the player's ship while inside the screen
-        this.saucer.fireTimer -= dt;
-        if (
-          this.saucer.fireTimer <= 0 &&
-          this.saucer.x >= 0 &&
-          this.saucer.x <= this.width
-        ) {
-          const aimAngle = Math.atan2(this.shipY - this.saucer.y, this.shipX - this.saucer.x);
-          const maxSpread = Math.max(0.06, 0.22 - (this.wave - 1) * 0.02);
+        s.fireTimer -= dt;
+        if (s.fireTimer <= 0 && s.x >= 0 && s.x <= this.width) {
+          const aimAngle = Math.atan2(this.shipY - s.y, this.shipX - s.x);
+          const maxSpread = Math.max(0.06, 0.22 - (this.level - 1) * 0.015);
           const shotAngle = aimAngle + randRange(-maxSpread, maxSpread);
-          this.enemyBullets.push(new EnemyBullet(this.saucer.x, this.saucer.y, shotAngle));
+          this.enemyBullets.push(new EnemyBullet(s.x, s.y, shotAngle));
           this.sfx.playSaucerShoot();
-          this.saucer.fireTimer = Math.max(0.85, randRange(1.3, 2.0) - (this.wave - 1) * 0.08);
+          if (s.persistent) {
+            // Pace firing rate based on remaining armada size so Level 11 stays intense yet fair
+            const armadaPacing = 1.4 + Math.min(this.saucers.length * 0.22, 2.4);
+            s.fireTimer = randRange(armadaPacing, armadaPacing + 1.5);
+          } else {
+            s.fireTimer = Math.max(0.85, randRange(1.3, 2.0) - (this.level - 1) * 0.07);
+          }
         }
 
-        if (this.saucer.hasExited(this.width)) {
-          this.saucer = null;
+        if (s.hasExited(this.width)) {
+          this.saucers.splice(si, 1);
         }
       }
 
@@ -988,26 +1179,33 @@
       }
 
       // Player bullet vs Saucer collisions
-      if (this.saucer) {
+      if (this.saucers.length > 0) {
         for (let bi = this.bullets.length - 1; bi >= 0; bi--) {
           const b = this.bullets[bi];
-          const dx = b.x - this.saucer.x;
-          const dy = b.y - this.saucer.y;
-          const hitDist = this.saucer.radius + b.radius;
-          if (dx * dx + dy * dy <= hitDist * hitDist) {
-            this.bullets.splice(bi, 1);
-            this.score += this.saucer.points;
-            if (this.score > this.highScore) {
-              this.highScore = this.score;
-              this.saveHighScore();
+          let hitSaucer = false;
+          for (let si = this.saucers.length - 1; si >= 0; si--) {
+            const s = this.saucers[si];
+            const dx = b.x - s.x;
+            const dy = b.y - s.y;
+            const hitDist = s.radius + b.radius;
+            if (dx * dx + dy * dy <= hitDist * hitDist) {
+              hitSaucer = true;
+              this.score += s.points;
+              if (this.score > this.highScore) {
+                this.highScore = this.score;
+                this.saveHighScore();
+              }
+              this.spawnExplosion(s.x, s.y, '#c77dff', 24);
+              this.spawnExplosion(s.x, s.y, '#ff3864', 14);
+              this.triggerShake(0.24, 8);
+              this.sfx.playExplosion(4);
+              this.saucers.splice(si, 1);
+              this.updateHUD();
+              break;
             }
-            this.spawnExplosion(this.saucer.x, this.saucer.y, '#c77dff', 24);
-            this.spawnExplosion(this.saucer.x, this.saucer.y, '#ff3864', 14);
-            this.triggerShake(0.24, 8);
-            this.sfx.playExplosion(4);
-            this.saucer = null;
-            this.updateHUD();
-            break;
+          }
+          if (hitSaucer) {
+            this.bullets.splice(bi, 1);
           }
         }
       }
@@ -1072,15 +1270,19 @@
           }
         }
 
-        if (!shipDamaged && this.saucer) {
-          const dx = this.saucer.x - this.shipX;
-          const dy = this.saucer.y - this.shipY;
-          const minDist = this.saucer.radius + SHIP_RADIUS * 0.85;
-          if (dx * dx + dy * dy <= minDist * minDist) {
-            this.spawnExplosion(this.saucer.x, this.saucer.y, '#c77dff', 22);
-            this.saucer = null;
-            this.damageShip();
-            shipDamaged = true;
+        if (!shipDamaged && this.saucers.length > 0) {
+          for (let si = this.saucers.length - 1; si >= 0; si--) {
+            const s = this.saucers[si];
+            const dx = s.x - this.shipX;
+            const dy = s.y - this.shipY;
+            const minDist = s.radius + SHIP_RADIUS * 0.85;
+            if (dx * dx + dy * dy <= minDist * minDist) {
+              this.spawnExplosion(s.x, s.y, '#c77dff', 22);
+              this.saucers.splice(si, 1);
+              this.damageShip();
+              shipDamaged = true;
+              break;
+            }
           }
         }
 
@@ -1108,18 +1310,26 @@
         }
       }
 
-      // Advance wave when all asteroids & fragments are cleared
-      if (this.asteroids.length === 0) {
-        if (this.nextWaveDelay <= 0) {
-          this.nextWaveDelay = 1.1;
+      // Advance to next level only after all asteroids AND active saucers are cleared
+      // Player ship placement, velocity, and angle remain unchanged across level transitions
+      if (this.asteroids.length === 0 && this.saucers.length === 0) {
+        if (this.level >= MAX_LEVEL) {
+          this.state = 'victory';
+          this.victoryScoreEl.textContent = String(this.score);
+          this.victoryLevelEl.textContent = `${MAX_LEVEL} / ${MAX_LEVEL}`;
+          this.victoryHighScoreEl.textContent = String(this.highScore);
+          this.victoryOverlay.classList.remove('hidden');
+        } else if (this.nextLevelDelay <= 0) {
+          this.nextLevelDelay = 1.1;
         } else {
-          this.nextWaveDelay -= dt;
-          if (this.nextWaveDelay <= 0) {
-            this.wave += 1;
-            this.spawnWave(this.wave);
+          this.nextLevelDelay -= dt;
+          if (this.nextLevelDelay <= 0) {
+            this.spawnLevel(this.level + 1);
             this.updateHUD();
           }
         }
+      } else {
+        this.nextLevelDelay = 0;
       }
     }
 
@@ -1230,8 +1440,8 @@
         a.draw(ctx);
       }
 
-      if (this.saucer) {
-        this.saucer.draw(ctx, nowSec);
+      for (const s of this.saucers) {
+        s.draw(ctx, nowSec);
       }
 
       for (const b of this.bullets) {
