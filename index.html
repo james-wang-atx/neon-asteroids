@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON ASTEROIDS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" aria-label="Neon Asteroids Game"></canvas>
+
+    <header class="hud" aria-live="polite">
+      <div class="hud-group">
+        <div class="stat">
+          <span class="label">SCORE</span>
+          <span id="scoreValue" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">HIGH</span>
+          <span id="highScoreValue" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">WAVE</span>
+          <span id="waveValue" class="value">1</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="stat">
+          <span class="label">SHIELDS</span>
+          <span id="livesValue" class="value lives-icons"></span>
+        </div>
+        <button id="muteBtn" class="hud-btn" type="button" title="Toggle Sound (M)">SFX: ON</button>
+        <button id="pauseBtn" class="hud-btn" type="button" title="Pause / Resume (P)">PAUSE</button>
+      </div>
+    </header>
+
+    <div id="waveBanner" class="wave-banner hidden" aria-live="polite">WAVE 1</div>
+
+    <div id="startOverlay" class="overlay">
+      <div class="panel">
+        <h1 class="title">NEON ASTEROIDS</h1>
+        <p class="subtitle">Pilot your ship, dodge incoming rocks, and shatter asteroids down to dust.</p>
+        <div class="controls-grid">
+          <div><kbd>Mouse</kbd> or <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></div>
+          <div>Aim &amp; Rotate Ship</div>
+          <div><kbd>↑</kbd> / <kbd>W</kbd> or <kbd>Right-Click</kbd></div>
+          <div>Fire Thrusters</div>
+          <div><kbd>↓</kbd> / <kbd>S</kbd></div>
+          <div>Retro-Brake</div>
+          <div><kbd>Click</kbd> or <kbd>Space</kbd></div>
+          <div>Fire Plasma Cannon (hold to fire)</div>
+          <div><kbd>P</kbd> / <kbd>M</kbd></div>
+          <div>Pause / Mute Audio</div>
+        </div>
+        <button id="startBtn" class="primary-btn" type="button">LAUNCH</button>
+      </div>
+    </div>
+
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="panel">
+        <h2 class="title small">PAUSED</h2>
+        <p class="subtitle">Press <kbd>P</kbd> or click Resume to continue.</p>
+        <div class="btn-row">
+          <button id="resumeBtn" class="primary-btn" type="button">RESUME</button>
+          <button id="restartFromPauseBtn" class="secondary-btn" type="button">RESTART</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="gameOverOverlay" class="overlay hidden">
+      <div class="panel">
+        <h2 class="title small danger">GAME OVER</h2>
+        <p class="subtitle">Your shields failed against the asteroid field.</p>
+        <div class="final-stats">
+          <div><span class="label">FINAL SCORE</span><strong id="finalScore">0</strong></div>
+          <div><span class="label">WAVE REACHED</span><strong id="finalWave">1</strong></div>
+          <div><span class="label">BEST SCORE</span><strong id="finalHighScore">0</strong></div>
+        </div>
+        <button id="restartBtn" class="primary-btn" type="button">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
