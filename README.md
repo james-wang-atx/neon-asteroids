@@ -9,8 +9,11 @@ A neon-styled HTML5 Canvas Asteroids game where you pilot a thruster-powered shi
   - **Medium** → splits into 2 **Small** (gold)
   - **Small** → splits into 2 **Tiny** (lime)
   - **Tiny** → vaporized and removed from the game on hit
-- **Random alien saucer**: Appears at random intervals, travels across the screen once while firing aimed plasma bolts at your ship, awards 500 bonus points if destroyed, and leaves permanently without returning if missed.
-- **Wave progression**, score & `localStorage` high score tracking, shield lives with temporary invulnerability, particle explosions, screen shake, and synthesized Web Audio sound effects.
+- **11 escalating difficulty levels with starting level selection**:
+  - **Levels 1–10**: Progressively more asteroids and more frequent random alien saucer appearances. Saucers cross the screen once and leave permanently if not destroyed. Clearing all asteroids and active saucers automatically advances to the next level while preserving your ship's exact position and velocity.
+  - **Level 11 (Alien Armada)**: Features a fixed fleet of 12 persistent alien saucers (no asteroids) that stay in the arena until every saucer is destroyed.
+  - Choose any starting level (1–11) on the launch screen.
+- **Score & `localStorage` high score tracking**, shield lives with temporary invulnerability, particle explosions, screen shake, victory screen, and synthesized Web Audio sound effects.
 
 ## How to Run
 Open `index.html` directly in any modern browser.
