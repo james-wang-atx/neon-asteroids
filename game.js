@@ -674,6 +674,12 @@
       this.saucers = [];
       this.enemyBullets = [];
       this.bullets = [];
+      this.particles = [];
+      this.invulnTimer = 0;
+      this.thrusting = false;
+      this.shakeTimer = 0;
+      this.shakeIntensity = 0;
+      this.nextLevelDelay = 0;
       this.waveBannerEl.classList.add('hidden');
       this.pauseOverlay.classList.add('hidden');
       this.gameOverOverlay.classList.add('hidden');
@@ -760,7 +766,11 @@
         } else if (e.code === 'KeyM') {
           this.toggleMute();
         } else if (e.code === 'Enter' && (this.state === 'start' || this.state === 'gameover' || this.state === 'victory')) {
-          this.startGame();
+          const isOtherButton = e.target instanceof HTMLButtonElement && !e.target.classList.contains('level-btn');
+          if (!isOtherButton) {
+            e.preventDefault();
+            this.startGame();
+          }
         }
       });
 
@@ -839,6 +849,7 @@
       this.fireCooldown = 0;
       this.muzzleFlash = 0;
       this.shakeTimer = 0;
+      this.shakeIntensity = 0;
       this.nextLevelDelay = 0;
       this.asteroids = [];
       this.bullets = [];
@@ -1022,6 +1033,9 @@
 
       if (this.shakeTimer > 0) {
         this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+        if (this.shakeTimer === 0) {
+          this.shakeIntensity = 0;
+        }
       }
 
       if (this.state !== 'playing') {
@@ -1312,7 +1326,7 @@
 
       // Advance to next level only after all asteroids AND active saucers are cleared
       // Player ship placement, velocity, and angle remain unchanged across level transitions
-      if (this.asteroids.length === 0 && this.saucers.length === 0) {
+      if (this.state === 'playing' && this.asteroids.length === 0 && this.saucers.length === 0) {
         if (this.level >= MAX_LEVEL) {
           this.state = 'victory';
           this.victoryScoreEl.textContent = String(this.score);
